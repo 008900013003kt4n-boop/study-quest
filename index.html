@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twin Evolution: Master Edition</title>
+    <style>
+        :root {
+            --bg: #030308; --panel: #0d0d16; --accent-study: #00f2ff; --accent-sports: #ff0055; --text: #f0f0f0; --glass: rgba(255, 255, 255, 0.03);
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+        
+        #game-container { width: 360px; padding: 25px; background: var(--panel); border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.9); border: 1px solid rgba(255,255,255,0.05); text-align: center; margin-top: 20px; height: fit-content;}
+
+        .twin-header { font-size: 16px; font-weight: 900; margin-bottom: 25px; padding: 15px; background: var(--glass); border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); line-height: 1.4; }
+        .name-study { color: var(--accent-study); text-shadow: 0 0 15px var(--accent-study); display: block; }
+        .name-sports { color: var(--accent-sports); text-shadow: 0 0 15px var(--accent-sports); display: block; }
+
+        .stage { height: 160px; display: flex; justify-content: space-around; align-items: center; margin: 15px 0; }
+        .char-unit { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+        .char-body { width: 75px; height: 75px; transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); animation: float 4s infinite ease-in-out; position: relative; }
+        .char-body::before, .char-body::after { content: ''; position: absolute; background: rgba(0,0,0,0.5); width: 15%; height: 15%; border-radius: 50%; top: 30%; }
+        .char-body::before { left: 20%; } .char-body::after { right: 20%; }
+        .lv-label { font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 12px; background: var(--glass); border: 1px solid rgba(255,255,255,0.1); }
+
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-12px) rotate(2deg); } }
+
+        .pro-label { display: flex; justify-content: space-between; font-size: 10px; color: #888; margin: 8px 0 4px 0; letter-spacing: 1px; }
+        .pro-wrapper { background: var(--glass); height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+        .fill-s { background: var(--accent-study); width: 0%; height: 100%; transition: width 0.4s; box-shadow: 0 0 15px var(--accent-study); }
+        .fill-p { background: var(--accent-sports); width: 0%; height: 100%; transition: width 0.4s; box-shadow: 0 0 15px var(--accent-sports); }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 30px; }
+        button { padding: 16px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 14px; color: white; transition: 0.3s; background: var(--glass); border: 1px solid rgba(255,255,255,0.1); }
+        button:hover { background: rgba(255,255,255,0.12); transform: translateY(-3px); }
+        .btn-s.active { background: var(--accent-study); color: #000; box-shadow: 0 0 25px rgba(0,242,255,0.4); }
+        .btn-p.active { background: var(--accent-sports); color: #000; box-shadow: 0 0 25px rgba(255,0,85,0.4); }
+
+        /* オーバーレイ・グラフ */
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 1000; padding: 30px 15px; box-sizing: border-box; overflow-y: auto; }
+        .graph-h { font-size: 14px; color: #888; text-align: center; margin-bottom: 20px; letter-spacing: 2px; }
+        .bar-chart { display: flex; align-items: flex-end; height: 180px; gap: 8px; border-bottom: 1px solid #333; margin: 20px auto; max-width: 320px; padding-bottom: 5px; }
+        .bar-group { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+        .bar-s { width: 100%; background: var(--accent-study); border-radius: 2px 2px 0 0; min-height: 1px; }
+        .bar-p { width: 100%; background: var(--accent-sports); border-radius: 0 0 2px 2px; min-height: 1px; }
+        .bar-date { font-size: 8px; color: #555; margin-top: 8px; transform: rotate(-45deg); }
+
+        .toast { position: fixed; top: -60px; left: 50%; transform: translateX(-50%); background: var(--accent-study); color: #000; padding: 12px 24px; border-radius: 25px; font-weight: 900; z-index: 2000; transition: 0.6s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+        .toast.show { top: 30px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="twin-header">
+        <span id="name-s" class="name-study">---</span>
+        <span style="color: #444; font-size: 12px; margin: 4px 0; display: block;">&</span>
+        <span id="name-p" class="name-sports">---</span>
+    </div>
+
+    <div class="stage">
+        <div class="char-unit">
+            <div id="char-s" class="char-body"></div>
+            <div class="lv-label">Lv.<span id="lv-s-num">1</span></div>
+        </div>
+        <div class="char-unit">
+            <div id="char-p" class="char-body"></div>
+            <div class="lv-label">Lv.<span id="lv-p-num">1</span></div>
+        </div>
+    </div>
+
+    <div class="pro-label"><span>STUDY</span> <span id="timer-s">30:00</span></div>
+    <div class="pro-wrapper"><div id="fill-s" class="fill-s"></div></div>
+    
+    <div class="pro-label"><span>SPORTS</span> <span id="timer-p">30:00</span></div>
+    <div class="pro-wrapper"><div id="fill-p" class="fill-p"></div></div>
+
+    <div class="btn-grid">
+        <button id="sBtn" class="btn-s" onclick="setMode('study')">勉強開始</button>
+        <button id="pBtn" class="btn-p" onclick="setMode('sports')">運動開始</button>
+    </div>
+
+    <div style="margin-top: 20px; display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+        <button onclick="toggleView(true)">努力のグラフを確認</button>
+        <button onclick="useItem()" id="item-info">DRINK(0)</button>
+    </div>
+</div>
+
+<div id="data-screen" class="overlay">
+    <div class="graph-h">DAILY EFFORT (Actual Time)</div>
+    <div id="bar-chart" class="bar-chart"></div>
+    <div style="text-align: center; font-size: 10px; color: #555; margin-bottom: 30px;">※ドリンクによる増加時間は含まれません</div>
+    <button style="display: block; margin: 0 auto; width: 180px;" onclick="toggleView(false)">ゲームに戻る</button>
+</div>
+
+<div id="toast" class="toast">LEVEL UP!</div>
+
+<script>
+    const SEC_LV = 1800;
+    const S_NAMES = ["紙片", "メモ", "付箋", "筆箱", "単語帳", "ノート", "教科書", "参考書", "辞書", "書庫", "インク", "羽ペン", "羊皮紙", "ポーション", "水晶", "魔導書", "銀の鍵", "知識の扉", "知恵の輪", "学徒", "司書", "翻訳者", "解読者", "学者", "教授", "賢者の石", "ホムンクルス", "記録者", "守護者", "魔導師", "大賢者", "星読み", "預言者", "隠者", "心理者", "真理の追究者", "理の体現", "概念の核", "因果の支配者", "時空の主", "英知の光", "世界の記憶", "超越知性", "銀河の思考", "次元の瞳", "絶対定理", "理不尽な知", "神の代行者", "全知神", "宇宙の真理"];
+    const P_NAMES = ["小石", "粘土", "鉄くず", "ゴム球", "鉄球", "ダンベル", "サンドバッグ", "木刀", "竹刀", "練習生", "ファイター", "ランナー", "ガード", "ストライカー", "スカウト", "兵士", "騎士", "衛兵", "歩兵", "十人隊長", "百人隊長", "将軍", "元帥", "剣士", "重戦士", "闘士", "拳闘士", "狂戦士", "聖騎士", "竜騎士", "勇者", "英雄", "伝説の戦士", "覇王", "帝王", "破壊神の影", "鋼の魂", "不滅の肉体", "オーラの化身", "闘魂の主", "星砕き", "大地を穿つ者", "嵐を呼ぶ拳", "天を裂く脚", "絶技の到達点", "金剛の盾", "超越武力", "神話の力", "闘神", "銀河の覇者"];
+
+    let state = {
+        s_total: 0, p_total: 0, // ドリンク込みのレベル用
+        mode: 'idle', last: Date.now(), items: 5, lastLogin: '',
+        logs: {} // logs[date] = {s: 0, p: 0} ※ドリンクを含まない実時間
+    };
+
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep(f, d=0.1) {
+        if(ctx.state === 'suspended') ctx.resume();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.frequency.value = f; g.gain.setValueAtTime(0.1, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + d);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + d);
+    }
+
+    function formatCountdown(sec) {
+        const rem = SEC_LV - (sec % SEC_LV);
+        const m = Math.floor(rem / 60);
+        const s = rem % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getToday() { return new Date().toISOString().split('T')[0]; }
+
+    function update() {
+        const lv_s = Math.min(Math.floor(state.s_total / SEC_LV) + 1, 50);
+        const lv_p = Math.min(Math.floor(state.p_total / SEC_LV) + 1, 50);
+
+        document.getElementById('name-s').innerText = S_NAMES[lv_s-1];
+        document.getElementById('name-p').innerText = P_NAMES[lv_p-1];
+        document.getElementById('lv-s-num').innerText = lv_s;
+        document.getElementById('lv-p-num').innerText = lv_p;
+
+        document.getElementById('timer-s').innerText = formatCountdown(state.s_total);
+        document.getElementById('timer-p').innerText = formatCountdown(state.p_total);
+
+        document.getElementById('fill-s').style.width = ((state.s_total % SEC_LV) / SEC_LV * 100) + "%";
+        document.getElementById('fill-p').style.width = ((state.p_total % SEC_LV) / SEC_LV * 100) + "%";
+
+        const cs = document.getElementById('char-s');
+        cs.style.background = `radial-gradient(circle at 30% 30%, #fff, var(--accent-study))`;
+        cs.style.borderRadius = lv_s % 2 === 0 ? "15% 85%" : "50%";
+        cs.style.transform = `scale(${0.7 + (lv_s * 0.015)})`;
+        cs.style.boxShadow = `0 0 ${lv_s}px var(--accent-study)`;
+
+        const cp = document.getElementById('char-p');
+        cp.style.background = `radial-gradient(circle at 30% 30%, #fff, var(--accent-sports))`;
+        cp.style.borderRadius = lv_p % 2 === 0 ? "85% 15%" : "50%";
+        cp.style.transform = `scale(${0.7 + (lv_p * 0.015)})`;
+        cp.style.boxShadow = `0 0 ${lv_p}px var(--accent-sports)`;
+
+        document.getElementById('item-info').innerText = `DRINK(${state.items})`;
+        state.last = Date.now();
+        localStorage.setItem('twin_evo_master_v1', JSON.stringify(state));
+    }
+
+    function setMode(m) {
+        beep(state.mode === m ? 300 : 500);
+        state.mode = state.mode === m ? 'idle' : m;
+        document.getElementById('sBtn').className = state.mode === 'study' ? 'btn-s active' : 'btn-s';
+        document.getElementById('pBtn').className = state.mode === 'sports' ? 'btn-p active' : 'btn-p';
+    }
+
+    function useItem() {
+        if (state.items > 0) {
+            state.items--;
+            const bonus = 300; 
+            if (state.mode === 'study') state.s_total += bonus;
+            else if (state.mode === 'sports') state.p_total += bonus;
+            else { state.s_total += 150; state.p_total += 150; }
+            beep(1000); update();
+        }
+    }
+
+    function drawGraph() {
+        const chart = document.getElementById('bar-chart');
+        chart.innerHTML = "";
+        const dates = Object.keys(state.logs).sort().slice(-14);
+        
+        // グラフの最大高さを計算（最低1時間分は確保）
+        let maxVal = 3600;
+        dates.forEach(d => { if(state.logs[d].s + state.logs[d].p > maxVal) maxVal = state.logs[d].s + state.logs[d].p; });
+
+        dates.forEach(d => {
+            const group = document.createElement('div');
+            group.className = 'bar-group';
+            const sH = (state.logs[d].s / maxVal) * 100;
+            const pH = (state.logs[d].p / maxVal) * 100;
+            group.innerHTML = `
+                <div class="bar-s" style="height:${sH}%"></div>
+                <div class="bar-p" style="height:${pH}%"></div>
+                <div class="bar-date">${d.slice(5)}</div>
+            `;
+            chart.appendChild(group);
+        });
+    }
+
+    function toggleView(show) {
+        document.getElementById('data-screen').style.display = show ? 'block' : 'none';
+        if(show) drawGraph();
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.classList.add('show');
+        setTimeout(()=>t.classList.remove('show'), 3000);
+    }
+
+    // 初期化・計測
+    const saved = localStorage.getItem('twin_evo_master_v1');
+    if (saved) {
+        state = JSON.parse(saved);
+        const diff = Math.floor((Date.now() - state.last) / 1000);
+        const today = getToday();
+        if(!state.logs[today]) state.logs[today] = {s: 0, p: 0};
+        if (state.mode === 'study') { state.s_total += diff; state.logs[today].s += diff; }
+        if (state.mode === 'sports') { state.p_total += diff; state.logs[today].p += diff; }
+    }
+
+    if (state.lastLogin !== getToday()) {
+        state.items++; state.lastLogin = getToday();
+        setTimeout(()=>showToast("DAILY BONUS! DRINK +1"), 1000);
+    }
+
+    setInterval(() => {
+        const today = getToday();
+        if(!state.logs[today]) state.logs[today] = {s: 0, p: 0};
+        if (state.mode === 'study') { state.s_total++; state.logs[today].s++; }
+        if (state.mode === 'sports') { state.p_total++; state.logs[today].p++; }
+        update();
+    }, 1000);
+
+    update();
+</script>
+</body>
+</html>
